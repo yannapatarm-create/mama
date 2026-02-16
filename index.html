@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wealth & Destiny: The Life Simulator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700&display=swap');
+        
+        :root {
+            --ttb-blue: #002D63; --ttb-orange: #F68B1F; --ttb-light-blue: #E6F0F9;
+            --bg-dark: #1a1a2e; --bg-card: #16213e; --text-light: #e94560; --white: #fff;
+            --danger: #d90429; --success: #2a9d8f; --warning: #e9c46a;
+        }
+
+        body {
+            font-family: 'Prompt', sans-serif; background-color: #f0f2f5; margin: 0; padding: 0;
+            display: flex; justify-content: center; min-height: 100vh;
+        }
+
+        /* Mobile Frame for Player */
+        .mobile-container {
+            width: 100%; max-width: 480px; background: #fff; box-shadow: 0 0 30px rgba(0,0,0,0.15);
+            min-height: 100vh; position: relative; overflow-x: hidden;
+        }
+
+        /* Top Status Bar */
+        .status-bar {
+            background: var(--ttb-blue); color: var(--white); padding: 15px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .status-bar h2 { margin: 0; font-size: 18px; }
+        .wealth-display { font-size: 20px; font-weight: bold; color: var(--warning); }
+        .wealth-negative { color: #ff4d4d !important; animation: shake 0.5s infinite; }
+
+        @keyframes shake { 0% {transform: translateX(0);} 25% {transform: translateX(-5px);} 50% {transform: translateX(5px);} 100% {transform: translateX(0);} }
+
+        /* Screens */
+        .screen { display: none; padding: 20px; animation: fadeIn 0.4s; padding-bottom: 80px; }
+        .active-screen { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1, h2, h3 { color: var(--ttb-blue); }
+        .text-center { text-align: center; }
+
+        /* UI Elements */
+        .btn {
+            background: var(--ttb-orange); color: var(--white); border: none; padding: 12px 20px;
+            width: 100%; border-radius: 8px; font-size: 16px; font-family: 'Prompt'; font-weight: 600;
+            cursor: pointer; transition: 0.3s; margin-top: 15px;
+        }
+        .btn:hover { background: #e57a12; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-danger { background: var(--danger); }
+
+        .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .select-card {
+            border: 2px solid #ddd; padding: 10px; border-radius: 8px; cursor: pointer;
+            text-align: center; font-size: 12px; background: #fafafa; transition: 0.2s;
+        }
+        .select-card.selected { border-color: var(--ttb-orange); background: #fff3e6; }
+        .select-card h4 { margin: 5px 0; color: var(--ttb-blue); font-size: 14px;}
+        .select-card p { margin: 0; color: #666; }
+
+        /* Sacrifice Screen Special Style */
+        #screen-sacrifice { background-color: var(--bg-dark); color: var(--white); min-height: 100vh; }
+        #screen-sacrifice h1, #screen-sacrifice h3 { color: var(--text-light); }
+        .sac-card { border: 1px solid var(--danger); background: #330000; color: white; margin-bottom: 10px; }
+
+        /* Admin Remote (Floating) */
+        .admin-remote {
+            position: fixed; bottom: 20px; right: 20px; background: #333; color: white;
+            padding: 15px; border-radius: 12px; width: 250px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 1000; border: 2px solid var(--warning);
+        }
+        .admin-remote h4 { margin: 0 0 10px 0; color: var(--warning); text-align: center; border-bottom: 1px solid #555; padding-bottom: 5px; }
+        .admin-btn { background: #555; color: white; border: 1px solid #777; padding: 8px; width: 100%; margin-bottom: 5px; cursor: pointer; font-family: 'Prompt'; border-radius: 4px;}
+        .admin-btn:hover { background: var(--ttb-blue); border-color: var(--ttb-blue); }
+
+        /* Alert Box */
+        .alert-box { padding: 15px; border-radius: 8px; margin-bottom: 15px; font-weight: bold; }
+        .alert-good { background: #d4edda; color: #155724; border-left: 5px solid #28a745; }
+        .alert-bad { background: #f8d7da; color: #721c24; border-left: 5px solid #dc3545; }
+        .alert-info { background: #cce5ff; color: #004085; border-left: 5px solid #007bff; }
+    </style>
+</head>
+<body>
+
+<div class="admin-remote" id="adminPanel" style="display:none;">
+    <h4>👑 Admin Controls</h4>
+    <p style="font-size: 12px; margin:0 0 10px 0; text-align: center;">Year: <span id="admin-year">0</span>/5</p>
+    <button class="admin-btn" id="btn-adm-update" onclick="adminTrigger('update')">1. อัปเดตรายรับ-รายจ่าย</button>
+    <button class="admin-btn" id="btn-adm-quiz" onclick="adminTrigger('quiz')">2. ปล่อยภารกิจคำถาม (TTB)</button>
+    <button class="admin-btn" id="btn-adm-shop" onclick="adminTrigger('shop')">3. เปิดห้อง Shopping</button>
+    <button class="admin-btn" id="btn-adm-event" onclick="adminTrigger('event')">4. เปิดไพ่โชคชะตา (Destiny)</button>
+    <button class="admin-btn" id="btn-adm-next" onclick="adminTrigger('nextyear')" style="background:var(--success); display:none;">>> ขึ้นปีถัดไป</button>
+</div>
+
+<div class="mobile-container">
+    
+    <div class="status-bar" id="statusBar" style="display:none;">
+        <h2>ปีที่ <span id="ui-year">1</span></h2>
+        <div class="wealth-display">฿<span id="ui-wealth">0</span></div>
+    </div>
+
+    <div id="screen-login" class="screen active-screen">
+        <h1 class="text-center">Wealth & Destiny</h1>
+        <p class="text-center" style="color:#666;">The Life Simulator</p>
+        <div style="text-align:center; margin: 30px 0;">
+            <img src="https://cdn-icons-png.flaticon.com/512/3135/3135673.png" width="100" alt="Life Game">
+        </div>
+        <input type="text" id="playerName" placeholder="ตั้งชื่อตัวละครของคุณ..." style="width: 100%; padding: 12px; box-sizing: border-box; font-family:'Prompt'; border: 1px solid #ccc; border-radius: 8px;">
+        
+        <p style="margin-top:20px;"><b>เลือกอาชีพของคุณ:</b></p>
+        <select id="playerJob" style="width: 100%; padding: 12px; font-family:'Prompt'; border-radius: 8px;">
+            <option value="มนุษย์เงินเดือน">มนุษย์เงินเดือน</option>
+            <option value="เจ้าของธุรกิจ">เจ้าของธุรกิจ</option>
+            <option value="ฟรีแลนซ์">ฟรีแลนซ์</option>
+        </select>
+
+        <button class="btn" onclick="startGame()">สุ่มเงินตั้งตัว & เริ่มเกม</button>
+    </div>
+
+    <div id="screen-setup" class="screen">
+        <h3>เลือกไพ่ชีวิต 9 ใบ (หมวดละ 3 ใบ)</h3>
+        <p style="font-size:12px; color:#666;">ไพ่ทุกใบมีค่าใช้จ่าย รายรับ และมูลค่าซ่อนอยู่</p>
+        
+        <h4 style="color:var(--danger)">❤️ หมวดคนที่รัก (เลือก 3)</h4>
+        <div class="card-grid" id="grid-people">
+            </div>
+
+        <h4 style="color:var(--success)">🏠 หมวดทรัพย์สิน (เลือก 3)</h4>
+        <div class="card-grid" id="grid-assets"></div>
+
+        <h4 style="color:var(--warning)">⭐ หมวดความฝัน (เลือก 3)</h4>
+        <div class="card-grid" id="grid-dreams"></div>
+
+        <button class="btn" id="btn-finish-setup" onclick="finishSetup()" disabled>ยืนยันไพ่ชีวิต (0/9)</button>
+    </div>
+
+    <div id="screen-wait" class="screen text-center" style="padding-top: 50%;">
+        <h3>รอแอดมินดำเนินการ...</h3>
+        <p>โปรดมองที่หน้าจอ Projector หลัก</p>
+        <div style="border: 4px solid #f3f3f3; border-top: 4px solid var(--ttb-orange); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto;"></div>
+        <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
+    </div>
+
+    <div id="screen-update" class="screen">
+        <h3>อัปเดตสถานะการเงิน (ปีที่ <span class="yr-display"></span>)</h3>
+        <div id="update-log" style="background:#fff; border-radius:8px; padding:15px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+            </div>
+        <button class="btn btn-outline" onclick="showScreen('screen-wait')" style="margin-top:20px; background:transparent; color:var(--ttb-blue); border:1px solid var(--ttb-blue);">รับทราบ</button>
+    </div>
+
+    <div id="screen-quiz" class="screen">
+        <h3>🎯 ภารกิจประลองความรู้</h3>
+        <div class="alert-box alert-info">ตอบถูกรับโบนัสอัดฉีด +฿100,000 เพื่อเอาชีวิตรอด!</div>
+        <div id="quiz-container" style="background:#fff; padding:15px; border-radius:8px; border:1px solid #ddd;">
+            <p id="quiz-question" style="font-weight:bold;"></p>
+            <div id="quiz-options"></div>
+        </div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <h3>🛒 ตลาดป้องกันและลงทุน</h3>
+        <p style="font-size:12px;">เงินสดของคุณ: <b>฿<span id="shop-wealth">0</span></b></p>
+        <div id="shop-items">
+            </div>
+        <button class="btn" onclick="showScreen('screen-wait')" style="background:#666;">จบการช้อปปิ้ง</button>
+    </div>
+
+    <div id="screen-event" class="screen">
+        <h3>🌪️ วงล้อโชคชะตาทำงาน!</h3>
+        <div id="event-display" class="alert-box alert-bad" style="font-size:18px; text-align:center; padding:30px 10px;">
+            </div>
+        <button class="btn" onclick="checkSurvival()">ประเมินความเสียหาย</button>
+    </div>
+
+    <div id="screen-sacrifice" class="screen text-center">
+        <h1>ล้มละลาย!</h1>
+        <p style="color:var(--warning);">เงินสดของคุณติดลบ <b>฿<span id="sac-debt"></span></b></p>
+        <p>คุณไม่มีเงินสดเหลือแล้ว คุณต้อง "สละไพ่" ทีละใบเพื่อแลกเป็นเงินประทังชีวิต</p>
+        
+        <div id="sac-cards-container" style="text-align:left; margin-top:20px;"></div>
+    </div>
+
+    <div id="screen-end" class="screen text-center">
+        <h2>จบเกม (5 ปี)</h2>
+        <div style="background:#fff; border-radius:8px; padding:20px; margin-top:20px; box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+            <h1 style="color:var(--ttb-blue); font-size:40px; margin:10px 0;">฿<span id="final-wealth"></span></h1>
+            <p>ความมั่งคั่งสุทธิ</p>
+            <hr>
+            <h3 style="color:var(--success);">Life Score: <span id="final-score"></span>/9 ไพ่ที่รอด</h3>
+            <div id="ai-feedback" style="text-align:left; font-size:14px; margin-top:15px; padding:10px; background:#f9f9f9; border-left:4px solid var(--ttb-orange);">
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    /* --- GAME DATA --- */
+    const allCards = [
+        { id: 'p1', cat: 'people', name: 'พ่อแม่วัยเกษียณ', cost: -50000, income: 0, sacVal: 100000, sacText: 'คุณไม่มีเงินดูแลท่าน ต้องส่งพ่อแม่ไปอยู่ศูนย์พักพิงอนาถา...' },
+        { id: 'p2', cat: 'people', name: 'ลูกน้อย', cost: -80000, income: 0, sacVal: 150000, sacText: 'ไม่มีเงินจ่ายค่าเทอม ต้องส่งลูกไปอยู่กับญาติที่ต่างจังหวัด ครอบครัวแตกแยก...' },
+        { id: 'p3', cat: 'people', name: 'คู่ชีวิต', cost: -30000, income: 0, sacVal: 50000, sacText: 'ปัญหาหนี้สินรุมเร้าจนทะเลาะกันรุนแรง นำไปสู่การหย่าร้าง...' },
+        { id: 'p4', cat: 'people', name: 'น้องหมา/น้องแมว', cost: -15000, income: 0, sacVal: 10000, sacText: 'ไม่มีเงินซื้ออาหารและรักษาตอนป่วย ต้องเอาไปปล่อยวัด...' },
+        
+        { id: 'a1', cat: 'assets', name: 'บ้านเดี่ยว 2 ชั้น', cost: -60000, income: 0, sacVal: 2000000, sacText: 'ธนาคารยึดบ้าน คุณต้องระเห็จไปเช่าห้องพักเล็กๆ อยู่...' },
+        { id: 'a2', cat: 'assets', name: 'รถยุโรป', cost: -50000, income: 0, sacVal: 1000000, sacText: 'ต้องขายรถหรูทิ้งเพื่อใช้หนี้ กลับไปโหนรถเมล์...' },
+        { id: 'a3', cat: 'assets', name: 'คอนโดให้เช่า', cost: -20000, income: 80000, sacVal: 1500000, sacText: 'ต้องขายคอนโดทิ้ง สูญเสียแหล่งรายได้ Passive Income...' },
+        { id: 'a4', cat: 'assets', name: 'ธุรกิจร้านกาแฟ', cost: 0, income: 100000, sacVal: 800000, sacText: 'หมุนเงินไม่ทัน ต้องเซ้งร้านให้คนอื่น ความฝันพังทลาย...' },
+
+        { id: 'd1', cat: 'dreams', name: 'เกษียณตอนอายุ 50', cost: 0, income: 0, sacVal: 300000, sacText: 'เงินเก็บสูญเปล่า คุณต้องก้มหน้าทำงานไปจนวันตาย...' },
+        { id: 'd2', cat: 'dreams', name: 'เที่ยวรอบโลก', cost: 0, income: 0, sacVal: 200000, sacText: 'พับเก็บพาสปอร์ต ความฝันที่จะไปยุโรปหายไปตลอดกาล...' },
+        { id: 'd3', cat: 'dreams', name: 'เรียนต่อ ป.โท', cost: 0, income: 0, sacVal: 150000, sacText: 'ต้องลาออกจากมหาลัยกลางคัน เพราะไม่มีเงินจ่ายค่าเทอม...' },
+        { id: 'd4', cat: 'dreams', name: 'แต่งงานจัดงานหรู', cost: 0, income: 0, sacVal: 100000, sacText: 'ต้องยกเลิกงานแต่ง แฟนหนีไปแต่งกับคนอื่น...' }
+    ];
+
+    const products = [
+        { id: 'pd1', type: 'protect', name: 'ประกันโรคร้ายแรง', desc: 'คุ้มครองค่ารักษา 2 ล้าน', price: 30000 },
+        { id: 'pd2', type: 'protect', name: 'ttb Infinity Wealth 99/9', desc: 'ประกันมรดก คุ้มครองชีวิต', price: 100000 },
+        { id: 'pd3', type: 'invest', name: 'ttb US Multi-Asset 15/5', desc: 'การันตีเงินต้น ลุ้นกำไรตลาดโลก', price: 500000 },
+        { id: 'pd4', type: 'invest', name: 'ttb money saver 14/6', desc: 'ออมเงิน รับเงินคืนทุกปี', price: 50000 }
+    ];
+
+    const quizzes = [
+        { q: "จุดเด่นที่สุดของ ttb US Multi-Asset 15/5 คืออะไร?", opts: ["ให้ผลตอบแทน 10% ทุกปีแน่นอน", "การันตีเงินต้น 100% ไม่ว่าตลาดจะพังแค่ไหน", "ซื้อแล้วสามารถลดหย่อนภาษีได้ 5 แสนบาท"], ans: 1 },
+        { q: "ถ้าลูกค้าอยากได้เงินคืนทุกปี ควรเสนอตัวไหน?", opts: ["ttb money saver 14/6", "ttb US Multi-Asset", "ประกันโรคร้ายแรง"], ans: 0 },
+        { q: "การคำนวณเงินปันผล US Multi-Asset ใช้เทคโนโลยีของใคร?", opts: ["OpenAI", "QuantCube (AI Nowcasting)", "Google Finance"], ans: 1 },
+        { q: "ttb Infinity Wealth 99/9 เหมาะกับความต้องการแบบไหน?", opts: ["เก็งกำไรระยะสั้น", "การส่งต่อมรดกให้ลูกหลาน", "ลดหย่อนภาษีปีเดียว"], ans: 1 },
+        { q: "หากถอนเงินจาก US Multi-Asset ในปีที่ 2 จะเกิดอะไรขึ้น?", opts: ["ได้เงินต้นคืน 100%", "ได้ผลตอบแทนตามดัชนี 20%", "อาจได้เงินน้อยกว่าเบี้ยที่จ่ายไป และไม่ได้ผลตอบแทนดัชนี"], ans: 2 }
+    ];
+
+    const events = [
+        { title: "วิกฤตเศรษฐกิจฝืดเคือง!", text: "รายได้ลดลง 20% ใครทำธุรกิจส่วนตัวโดนหัก 100,000 บาท", eff: (p) => { let dmg = 0; if(p.job==='เจ้าของธุรกิจ' || p.cards.some(c=>c.id==='a4')) dmg=100000; return {dmg:dmg, msg: dmg>0?"คุณได้รับผลกระทบเต็มๆ เสียเงิน 100,000":"รอดตัวไป อาชีพคุณไม่กระทบหนัก"}; } },
+        { title: "โรคระบาดครั้งใหญ่!", text: "คนในครอบครัวล้มป่วยฉุกเฉิน ค่ารักษา 500,000 บาท!", eff: (p) => { 
+            let hasFam = p.cards.some(c=>c.cat==='people');
+            if(!hasFam) return {dmg:0, msg:"คุณไม่มีคนข้างหลังใหัห่วง รอดตัวไป"};
+            let hasIns = p.products.includes('pd1');
+            if(hasIns) return {dmg:0, msg:"[รอดตาย!] คุณมี 'ประกันโรคร้าย' บริษัทประกันจ่ายค่ารักษาให้ทั้งหมด 5 แสนบาท!"};
+            return {dmg:500000, msg:"คุณไม่มีประกัน! ต้องควักเงินสดจ่ายค่ารักษา 500,000 บาท!"};
+        }},
+        { title: "ตลาดหุ้นสหรัฐฯ พุ่งทะยาน (Bull Market)!", text: "AI QuantCube จับสัญญาณได้ ผลตอบแทนพุ่ง!", eff: (p) => {
+            let hasMA = p.products.includes('pd3');
+            if(hasMA) return {dmg: -200000, msg: "คุณมี ttb US Multi-Asset รับโบนัสทวีคูณ +200,000 บาท!"};
+            return {dmg: 0, msg: "น่าเสียดาย คุณไม่ได้ลงทุนใน US Multi-Asset จึงพลาดโอกาสนี้"};
+        }},
+        { title: "ข่าวร้าย: ตรวจพบมะเร็งระยะที่ 2", text: "คุณต้องใช้เงินรักษาตัว 1,000,000 บาท ทันที!", eff: (p) => {
+            let hasIns = p.products.includes('pd1');
+            if(hasIns) return {dmg:0, msg:"[ประกันทำงาน!] โรคร้ายคุ้มครอง 2 ล้านบาท คุณไม่ต้องจ่ายเงินสดเลยสักบาท!"};
+            return {dmg:1000000, msg:"วิกฤตชีวิต! คุณไม่มีประกัน ต้องหาเงินสด 1,000,000 บาทมารักษาตัว!"};
+        }},
+        { title: "วิกฤตระดับโลก Black Swan!", text: "ตลาดหุ้นทั่วโลกพังทลาย -40%", eff: (p) => {
+            let hasMA = p.products.includes('pd3');
+            if(hasMA) return {dmg: 0, msg: "[เงินต้นปลอดภัย!] แม้ตลาดพังทลาย แต่ US Multi-Asset คุ้มครองเงินต้นคุณ 100% เงินคุณไม่หายแม้แต่บาทเดียว!"};
+            return {dmg: 200000, msg: "เงินลงทุนของคุณในส่วนอื่นๆ ขาดทุนยับเยิน เสียหาย 200,000 บาท"};
+        }}
+    ];
+
+    /* --- PLAYER STATE --- */
+    let player = { name: '', job: '', wealth: 0, cards: [], products: [] };
+    let currentYear = 0;
+    let selectedSetup = { people:0, assets:0, dreams:0 };
+
+    /* --- SYSTEM CORE --- */
+    function formatMoney(num) { return num.toLocaleString('th-TH'); }
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+        document.getElementById(id).classList.add('active-screen');
+        window.scrollTo(0,0);
+    }
+    function updateUI() {
+        document.getElementById('ui-wealth').innerText = formatMoney(player.wealth);
+        const wDisplay = document.querySelector('.wealth-display');
+        if(player.wealth < 0) wDisplay.classList.add('wealth-negative');
+        else wDisplay.classList.remove('wealth-negative');
+        document.getElementById('ui-year').innerText = currentYear;
+        document.querySelectorAll('.yr-display').forEach(e => e.innerText = currentYear);
+    }
+
+    /* --- PHASE 1: INIT & CARDS --- */
+    function renderCards() {
+        allCards.forEach(c => {
+            let div = document.createElement('div');
+            div.className = 'select-card';
+            div.innerHTML = `<h4>${c.name}</h4><p>ค่าใช้จ่าย: ${c.cost<0 ? formatMoney(c.cost):0}/ปี</p>`;
+            div.onclick = function() {
+                if(this.classList.contains('selected')) {
+                    this.classList.remove('selected'); selectedSetup[c.cat]--;
+                    player.cards = player.cards.filter(card => card.id !== c.id);
+                } else {
+                    if(selectedSetup[c.cat] >= 3) return alert('เลือกหมวดนี้ครบ 3 ใบแล้ว');
+                    this.classList.add('selected'); selectedSetup[c.cat]++;
+                    player.cards.push(c);
+                }
+                let total = selectedSetup.people + selectedSetup.assets + selectedSetup.dreams;
+                const btn = document.getElementById('btn-finish-setup');
+                btn.innerText = `ยืนยันไพ่ชีวิต (${total}/9)`;
+                btn.disabled = total < 9;
+            };
+            document.getElementById('grid-'+c.cat).appendChild(div);
+        });
+    }
+
+    function startGame() {
+        player.name = document.getElementById('playerName').value || 'Unknown';
+        player.job = document.getElementById('playerJob').value;
+        // Random start wealth (500k to 2M)
+        let base = [500000, 1000000, 2000000];
+        player.wealth = base[Math.floor(Math.random()*base.length)];
+        
+        renderCards();
+        showScreen('screen-setup');
+    }
+
+    function finishSetup() {
+        document.getElementById('statusBar').style.display = 'flex';
+        updateUI();
+        document.getElementById('adminPanel').style.display = 'block'; // Show Admin Remote
+        showScreen('screen-wait');
+    }
+
+    /* --- ADMIN TRIGGER LOGIC --- */
+    function adminTrigger(action) {
+        if(action === 'nextyear') {
+            currentYear++;
+            document.getElementById('admin-year').innerText = currentYear;
+            if(currentYear > 5) return endGame();
+            // Reset Admin buttons
+            document.getElementById('btn-adm-update').style.display = 'block';
+            document.getElementById('btn-adm-quiz').style.display = 'block';
+            document.getElementById('btn-adm-shop').style.display = 'block';
+            document.getElementById('btn-adm-event').style.display = 'block';
+            document.getElementById('btn-adm-next').style.display = 'none';
+            adminTrigger('update');
+            return;
+        }
+
+        if(currentYear === 0) { currentYear = 1; document.getElementById('admin-year').innerText = currentYear; }
+
+        if(action === 'update') { doYearlyUpdate(); }
+        if(action === 'quiz') { renderQuiz(); }
+        if(action === 'shop') { renderShop(); }
+        if(action === 'event') { doEvent(); }
+    }
+
+    /* --- GAMEPLAY MECHANICS --- */
+    function doYearlyUpdate() {
+        let logHtml = `<ul style="padding-left:20px; color:#333;">`;
+        let totalChange = 0;
+        
+        // Base Salary
+        let salary = player.job === 'เจ้าของธุรกิจ' ? 500000 : 300000;
+        logHtml += `<li>รายรับจากอาชีพ (${player.job}): <span style="color:var(--success)">+฿${formatMoney(salary)}</span></li>`;
+        totalChange += salary;
+
+        // Cards Update
+        player.cards.forEach(c => {
+            if(c.income > 0) {
+                logHtml += `<li>รายได้จาก [${c.name}]: <span style="color:var(--success)">+฿${formatMoney(c.income)}</span></li>`;
+                totalChange += c.income;
+            }
+            if(c.cost < 0) {
+                logHtml += `<li>ค่าดูแล [${c.name}]: <span style="color:var(--danger)">-฿${formatMoney(Math.abs(c.cost))}</span></li>`;
+                totalChange += c.cost;
+            }
+        });
+
+        // Check products
+        if(player.products.includes('pd4')) { // money saver
+             logHtml += `<li>เงินคืนจาก Money Saver: <span style="color:var(--success)">+฿5,000</span></li>`;
+             totalChange += 5000;
+        }
+
+        player.wealth += totalChange;
+        updateUI();
+
+        logHtml += `</ul><hr><p><b>สุทธิปีนี้: ${totalChange >= 0 ? '<span style="color:var(--success)">+':'<span style="color:var(--danger)">'}฿${formatMoney(totalChange)}</span></b></p>`;
+        document.getElementById('update-log').innerHTML = logHtml;
+        showScreen('screen-update');
+
+        document.getElementById('btn-adm-update').style.display = 'none'; // Hide admin btn
+    }
+
+    function renderQuiz() {
+        let qIndex = currentYear - 1;
+        let qData = quizzes[qIndex];
+        document.getElementById('quiz-question').innerText = qData.q;
+        let optsHtml = '';
+        qData.opts.forEach((opt, idx) => {
+            optsHtml += `<button class="btn btn-outline" style="text-align:left;" onclick="submitQuiz(${idx}, ${qData.ans})">${opt}</button>`;
+        });
+        document.getElementById('quiz-options').innerHTML = optsHtml;
+        showScreen('screen-quiz');
+        document.getElementById('btn-adm-quiz').style.display = 'none';
+    }
+
+    function submitQuiz(selected, correct) {
+        if(selected === correct) {
+            alert('🎉 ตอบถูก! รับเงินอัดฉีด +100,000 บาท');
+            player.wealth += 100000;
+        } else {
+            alert('❌ ตอบผิด! พลาดเงินโบนัสไปอย่างน่าเสียดาย');
+        }
+        updateUI();
+        showScreen('screen-wait');
+    }
+
+    function renderShop() {
+        document.getElementById('shop-wealth').innerText = formatMoney(player.wealth);
+        let shopHtml = '';
+        products.forEach(p => {
+            let hasBought = player.products.includes(p.id);
+            shopHtml += `
+            <div style="border:1px solid #ccc; padding:15px; border-radius:8px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; background:#fff;">
+                <div>
+                    <h4 style="margin:0; color:var(--ttb-blue)">${p.name}</h4>
+                    <p style="margin:0; font-size:12px; color:#666;">${p.desc}</p>
+                    <p style="margin:5px 0 0 0; color:var(--danger); font-weight:bold;">฿${formatMoney(p.price)}</p>
+                </div>
+                <button class="btn" style="width:80px; margin:0;" onclick="buyProduct('${p.id}', ${p.price})" ${hasBought?'disabled':''}>${hasBought?'มีแล้ว':'ซื้อ'}</button>
+            </div>`;
+        });
+        document.getElementById('shop-items').innerHTML = shopHtml;
+        showScreen('screen-shop');
+        document.getElementById('btn-adm-shop').style.display = 'none';
+    }
+
+    function buyProduct(id, price) {
+        if(player.wealth < price) return alert('เงินไม่พอ!');
+        player.wealth -= price;
+        player.products.push(id);
+        updateUI();
+        renderShop(); // re-render
+    }
+
+    function doEvent() {
+        let evData = events[currentYear - 1];
+        let res = evData.eff(player);
+        player.wealth -= res.dmg; // dmg is positive for loss, negative for gain
+        
+        let box = document.getElementById('event-display');
+        box.className = res.dmg > 0 ? 'alert-box alert-bad' : (res.dmg < 0 ? 'alert-box alert-good' : 'alert-box alert-info');
+        box.innerHTML = `<h3>${evData.title}</h3><p>${evData.text}</p><hr><p style="font-weight:normal;"><b>ผลลัพธ์ของคุณ:</b><br>${res.msg}</p>`;
+        
+        updateUI();
+        showScreen('screen-event');
+        document.getElementById('btn-adm-event').style.display = 'none';
+        document.getElementById('btn-adm-next').style.display = 'block';
+    }
+
+    function checkSurvival() {
+        if(player.wealth < 0 && player.cards.length > 0) {
+            triggerSacrifice();
+        } else if (player.wealth < 0 && player.cards.length === 0) {
+            alert('คุณล้มละลายอย่างสมบูรณ์ ไม่มีอะไรให้ขายแล้ว... จบเกม');
+            endGame();
+        } else {
+            showScreen('screen-wait');
+        }
+    }
+
+    /* --- SACRIFICE (The Emotional Impact) --- */
+    function triggerSacrifice() {
+        document.getElementById('sac-debt').innerText = formatMoney(Math.abs(player.wealth));
+        
+        let sacHtml = '';
+        player.cards.forEach(c => {
+            sacHtml += `
+            <div class="sac-card select-card" onclick="performSacrifice('${c.id}')">
+                <h4>สละ: ${c.name}</h4>
+                <p>ได้เงินก้อน: +฿${formatMoney(c.sacVal)}</p>
+                <button class="btn btn-danger" style="padding:5px; margin-top:5px;">ตัดใจสละทิ้ง</button>
+            </div>`;
+        });
+        document.getElementById('sac-cards-container').innerHTML = sacHtml;
+        showScreen('screen-sacrifice');
+    }
+
+    function performSacrifice(cardId) {
+        let idx = player.cards.findIndex(c => c.id === cardId);
+        let c = player.cards[idx];
+        
+        // Emotional Alert
+        alert(`💔 คุณเลือกสละ [${c.name}]\n\n"${c.sacText}"\n\nได้รับเงิน +฿${formatMoney(c.sacVal)}`);
+        
+        player.wealth += c.sacVal;
+        player.cards.splice(idx, 1);
+        updateUI();
+
+        checkSurvival(); // Check if wealth is positive now
+    }
+
+    /* --- END GAME --- */
+    function endGame() {
+        document.getElementById('adminPanel').style.display = 'none';
+        document.getElementById('final-wealth').innerText = formatMoney(player.wealth);
+        document.getElementById('final-score').innerText = player.cards.length;
+
+        let fbHtml = "";
+        if(player.wealth < 0 || player.cards.length <= 4) {
+            fbHtml = `<b>AI Coaching:</b> เกมนี้สะท้อนให้เห็นว่า หากเราไม่วางแผนป้องกันความเสี่ยง (เช่น ซื้อประกันสุขภาพ) เมื่อเกิดเหตุไม่คาดฝัน เราจะสูญเสียทั้งเงินและ "คนที่เรารัก" ไป...<br><br>จงนำความรู้สึกสูญเสียนี้ ไปเป็นพลังในการนำเสนอสิ่งที่ดีที่สุดให้ลูกค้าคุณ!`;
+        } else {
+            fbHtml = `<b>AI Coaching:</b> ยอดเยี่ยมมาก! การที่คุณเจียดเงินไปซื้อ "ประกันและสินทรัพย์ป้องกัน" (Protection & Wealth) ทำให้เมื่อเกิดวิกฤต คุณไม่ต้องสละสิ่งสำคัญในชีวิต นี่แหละคือคุณค่าที่แท้จริงของ Financial Planning!`;
+        }
+        document.getElementById('ai-feedback').innerHTML = fbHtml;
+        showScreen('screen-end');
+    }
+
+</script>
+</body>
+</html>
